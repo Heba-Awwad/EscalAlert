@@ -44,3 +44,4 @@ Thumbs.db
 
 # Evaluation environment
 .venv-evaluation/
+.venv-ingestion/
