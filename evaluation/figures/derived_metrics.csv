@@ -1,0 +1,9 @@
+metric,value,unit
+window_exact_match,95.4393,%
+real_replay_hll_peak_memory_increase_vs_exact,62.4900,%
+max_cardinality_per_group,8425.0000,domains
+controlled_hll_peak_memory_reduction_vs_exact,99.3742,%
+controlled_exact_to_hll_peak_memory_ratio,159.7920,ratio
+indexed_query_docs_examined_reduction,98.8685,%
+batch_stream_metric_comparisons,51966.0000,comparisons
+batch_stream_match_pct,100.0000,%

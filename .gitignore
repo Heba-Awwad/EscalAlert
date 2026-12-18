@@ -41,3 +41,6 @@ EscalAlert_Backup*/
 # Operating system files
 Thumbs.db
 .DS_Store
+
+# Evaluation environment
+.venv-evaluation/
