@@ -1,0 +1,43 @@
+# Datasets
+/data/
+/*.csv
+/*.CSV
+*.parquet
+
+# Spark
+/checkpoints/
+/metastore_db/
+spark-warehouse/
+
+# Experimental outputs
+/results/
+
+# Python
+.venv-dashboard/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# IDE settings
+.vscode/
+.idea/
+.qodo/
+
+# Secrets
+.env
+.env.*
+!.env.example
+secrets.toml
+*.pem
+*.key
+
+# Logs and backups
+*.log
+*.archive.gz
+*.zip
+EscalAlert_Backup*/
+
+# Operating system files
+Thumbs.db
+.DS_Store
