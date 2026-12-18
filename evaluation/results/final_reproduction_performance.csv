@@ -1,0 +1,2 @@
+total_batches,nonempty_batches,total_input_rows,total_duration_ms,avg_nonempty_duration_ms,max_duration_ms,peak_state_rows,peak_state_memory_bytes,total_watermark_drops,throughput_events_per_second
+17,16,61540,313910,18670.0,25695,867,1194544,0,196.04345194482494

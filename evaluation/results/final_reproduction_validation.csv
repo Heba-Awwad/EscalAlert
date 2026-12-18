@@ -1,0 +1,10 @@
+metric,value
+scored_windows,8305
+reference_windows,8305
+alert_windows,194
+reference_alerts,194
+extra_or_changed,0
+missing_or_changed,0
+duplicate_ids,0
+numeric_mismatch_rows,0
+numeric_tolerance,0.00000001
