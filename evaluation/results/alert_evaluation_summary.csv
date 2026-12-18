@@ -1,0 +1,5 @@
+evaluation_status,is_alert,count
+INSUFFICIENT_EVENTS,false,4492
+ELIGIBLE,false,3573
+INVALID_BASELINE,false,46
+ELIGIBLE,true,194

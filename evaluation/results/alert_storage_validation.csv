@@ -1,0 +1,5 @@
+validation_metric,mismatched_rows
+scored_missing,0
+scored_extra,0
+alerts_missing,0
+alerts_extra,0

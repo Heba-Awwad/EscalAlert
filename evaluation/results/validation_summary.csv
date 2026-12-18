@@ -1,0 +1,2 @@
+input_records,valid_records,batch_windows,stream_windows,metric_comparisons,mismatches,missing_windows,watermark_dropped,match_pct
+61540,59858,8661,8661,51966,0,0,0,100.0

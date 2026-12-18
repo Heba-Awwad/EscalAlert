@@ -1,0 +1,9 @@
+metric,value
+input_records,61540
+valid_events,59858
+aggregated_windows,8661
+scored_windows,8305
+alerts,194
+compared_columns,7
+new_minus_reference,0
+reference_minus_new,0

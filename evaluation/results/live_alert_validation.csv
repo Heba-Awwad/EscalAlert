@@ -1,0 +1,9 @@
+metric,value
+scored_windows,8305
+unique_windows,8305
+alert_windows,194
+extra_or_different_rows,0
+missing_or_different_rows,0
+extra_alerts,0
+missing_alerts,0
+watermark_drops,0

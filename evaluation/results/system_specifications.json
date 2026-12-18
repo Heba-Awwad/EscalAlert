@@ -1,0 +1,19 @@
+﻿{
+    "CPU":  "12th Gen Intel(R) Core(TM) i5-1235U",
+    "CPU_Cores":  10,
+    "Logical_Processors":  12,
+    "RAM_GiB":  15.69,
+    "OS":  "Microsoft Windows 11 Education",
+    "OS_Version":  "10.0.26300",
+    "Java":  "21.0.12.1",
+    "Python":  "3.12.7",
+    "Spark":  "4.2.0",
+    "Scala":  "2.13.18",
+    "Kafka":  "4.1.1",
+    "MongoDB":  "8.0",
+    "Docker":  "Docker version 29.10.1, build c48360f",
+    "Docker_Compose":  "Docker Compose version v5.8.1",
+    "Spark_Driver_Memory":  "3g",
+    "Spark_Master":  "local[4]",
+    "Shuffle_Partitions":  96
+}

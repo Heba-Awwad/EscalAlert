@@ -1,0 +1,3 @@
+total_batches,nonempty_batches,total_input_rows,trigger_execution_ms,avg_state_memory_bytes,peak_state_memory_bytes,peak_state_memory_mib,peak_state_rows,watermark_drops,method,wall_clock_ms,throughput_events_per_second
+17,16,61540,47948,527075.29,659920,0.6293,867,0,Exact,48647,1265.0318
+17,16,61540,46361,861473.88,1072304,1.0226,867,0,HLL 5%,46844,1313.7221
