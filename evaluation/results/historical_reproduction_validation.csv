@@ -1,0 +1,4 @@
+component,reference_rows,reproduced_rows,comparison,missing_or_changed,extra_or_changed,numeric_mismatch_rows,duplicate_actual,duplicate_reference,status
+historical_events,3074934,3074934,aggregate_profile,,,,,,PASS
+historical_windows,323190,323190,row_comparison_tolerance_1e-8,0,0,0,0,0,PASS
+historical_baselines,227,227,row_comparison_tolerance_1e-8,0,0,0,0,0,PASS
