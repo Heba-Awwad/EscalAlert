@@ -45,3 +45,4 @@ Thumbs.db
 # Evaluation environment
 .venv-evaluation/
 .venv-ingestion/
+/EscalAlert_Progress_Check*.mp4

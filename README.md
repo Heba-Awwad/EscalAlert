@@ -368,3 +368,109 @@ Actual producer rate is confirmed messages divided by producer elapsed seconds. 
 ## Academic attribution
 
 Data: The GDELT Project. Technologies: Apache Kafka, Apache Spark, MongoDB, Streamlit and Matplotlib. AI assistance supported code drafting, debugging, documentation and interpretation of results; experimental execution, checks and review were performed by the project author. The final paper will include detailed scholarly references and the demonstration video link.
+
+## Repeatable Data Ingestion Demo
+
+The interactive dashboard (`dashboard/app_v5.py`) provides a repeatable
+demonstration of the actual GDELT ingestion pipeline.
+
+### Data flow
+
+GDELT CSV → Python Producer → Kafka → Spark Structured Streaming → MongoDB
+
+The demonstration replays a historical GDELT 2.0 export containing
+810 records from December 17, 2026, at 12:00 UTC.
+
+- Target replay rate: 10 events per second.
+- Kafka partitions: 6.
+- Spark processing trigger: 5 seconds.
+- Dashboard monitoring refresh: 2 seconds.
+- Separate Kafka topic, MongoDB collection, checkpoint and logs per run.
+
+### Prepare the demonstration dataset
+
+```powershell
+$demoDir = "data/demo/20261217"
+New-Item -ItemType Directory -Path $demoDir -Force
+
+$url = "https://data.gdeltproject.org/gdeltv2/20261217120000.export.CSV.zip"
+$zip = Join-Path $demoDir "20261217120000.export.CSV.zip"
+
+Invoke-WebRequest -Uri $url -OutFile $zip
+Expand-Archive -LiteralPath $zip -DestinationPath $demoDir
+```
+
+### Start the streaming worker
+
+Run the following command from the project root after starting Kafka
+and MongoDB and preparing the main project data:
+
+```powershell
+spark-shell --master "local[4]" --driver-memory 3g --conf spark.sql.shuffle.partitions=12 --conf spark.sql.adaptive.enabled=false --conf spark.sql.streaming.numRecentProgressUpdates=1000 --packages "org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0,org.mongodb.spark:mongo-spark-connector_2.13:11.2.0"
+```
+
+Inside Spark Shell:
+
+```scala
+:load demo_ingestion_repeatable.scala
+RepeatableDemo.serve(spark)
+```
+
+Keep this session running.
+
+### Start the dashboard
+
+In a separate PowerShell terminal:
+
+```powershell
+.\.venv-dashboard\Scripts\python.exe -m streamlit run .\dashboard\app_v5.py --server.address 127.0.0.1 --server.port 8502
+```
+
+Open http://localhost:8502 and select the live ingestion demo tab.
+
+1. Click New Demo.
+2. Wait for Spark to become ready.
+3. Click Start Replay.
+4. Monitor Kafka, Spark and MongoDB counters.
+5. Wait until all counters reach 810.
+6. Create another demo or inspect a previous run.
+
+### Validation results
+
+Four independent replay runs completed successfully.
+
+| Metric | Result |
+|---|---:|
+| Records per run | 810 |
+| Successfully stored per run | 810 |
+| Unique event IDs per run | 810 |
+| Successful runs | 4/4 |
+| Total stored across runs | 3240 |
+| Duplicate event IDs within each run | 0 |
+
+The same source records are replayed in each run.
+The original MongoDB collection counts remained unchanged.
+
+Validation files:
+
+- [Repeatable demo validation](evaluation/results/repeatable_demo_validation.csv)
+- [Original data validation](evaluation/results/demo_original_data_validation.csv)
+
+### Stop the streaming worker
+
+After completing the demonstration, run the following from another
+PowerShell terminal:
+
+```powershell
+New-Item -ItemType File -Path .\results\demo_control_repeatable\stop.request -Force
+```
+
+When the worker stops, exit Spark Shell using `:quit`.
+
+### Scope
+
+This demonstration is a historical data replay, not a continuously
+updated live news feed. The demo tab controls ingestion into isolated
+collections. The original analytical dashboard and alert evaluation
+remain separate. New demo runs do not calculate new escalation alerts.
+

@@ -1,0 +1,5 @@
+run_id,source_records,stored_records,unique_event_ids,validation
+v1,810,810,810,PASSED
+r02744e693633404e,810,810,810,PASSED
+r50b69c9063144041,810,810,810,PASSED
+rf527742860694c28,810,810,810,PASSED

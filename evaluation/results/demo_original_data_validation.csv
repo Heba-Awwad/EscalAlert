@@ -1,0 +1,6 @@
+collection,expected_records,actual_records,validation
+raw_events,61540,61540,PASSED
+region_windows,8661,8661,PASSED
+baselines,227,227,PASSED
+live_scored_windows,8305,8305,PASSED
+alerts,194,194,PASSED
