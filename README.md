@@ -56,8 +56,9 @@ The raw datasets, processed Parquet files, local virtual environments, checkpoin
 | rate_benchmark_pipeline.scala | Shared parsing, window aggregation, scoring and rate-benchmark query |
 | final_pipeline.scala | End-to-end bounded replay, MongoDB storage, progress export and validation |
 | evaluation/hll_benchmarks.scala | Reconstructed standalone HLL++ benchmark runners |
-| dashboard/app_v3.py | Current Streamlit dashboard |
-| dashboard/app.py / app_v2.py | Earlier dashboard prototypes |
+| dashboard/app_v5.py | Final Streamlit dashboard: analysis and repeatable ingestion demo |
+| dashboard/app.py / app_v2.py / app_v3.py / app_v4.py | Earlier dashboard prototypes retained for development history |
+| paper/ | Final paper, LaTeX source, references and figures |
 | evaluation/results/ | Curated original measurements and separately labelled reproduction checks |
 | evaluation/plot_results.py | Regenerate the six evaluation figures from CSV files |
 | evaluation/figures/ | PNG and PDF plots and derived_metrics.csv |
@@ -226,7 +227,7 @@ Get-ChildItem .\results\reproduction\final_fresh_v1 -Directory | ForEach-Object 
         Copy-Item $_.FullName $dest -Recurse
     }
 }
-.\.venv-dashboard\Scripts\python.exe -m streamlit run .\dashboard\app_v3.py --server.port 8502
+.\.venv-dashboard\Scripts\python.exe -m streamlit run .\dashboard\app_v5.py --server.port 8502
 ~~~
 
 Open http://localhost:8502. Use the region/time controls, alert table, regional trends, source diversity, map and streaming diagnostics. The interactive threshold analysis is local to the dashboard; it does not rewrite historical baselines or stored alerts.
@@ -367,7 +368,7 @@ Actual producer rate is confirmed messages divided by producer elapsed seconds. 
 
 ## Academic attribution
 
-Data: The GDELT Project. Technologies: Apache Kafka, Apache Spark, MongoDB, Streamlit and Matplotlib. AI assistance supported code drafting, debugging, documentation and interpretation of results; experimental execution, checks and review were performed by the project author. The final paper will include detailed scholarly references and the demonstration video link.
+Data: The GDELT Project. Technologies: Apache Kafka, Apache Spark, MongoDB, Streamlit and Matplotlib. AI assistance supported code drafting, debugging, documentation and interpretation of results; experimental execution, checks and review were performed by the project author. The [final paper (PDF)](paper/EscalAlert.pdf) and its [LaTeX source](paper/main.tex) are available in the paper directory.
 
 ## Repeatable Data Ingestion Demo
 

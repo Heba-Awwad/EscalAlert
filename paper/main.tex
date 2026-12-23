@@ -1,0 +1,194 @@
+% EscalAlert revised demo paper. Preserve the original experimental results.
+\documentclass[sigconf,nonacm]{acmart}
+\settopmatter{printacmref=false,printccs=false,printfolios=true}
+\setcopyright{none}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\urlstyle{same}
+\begin{document}
+\title{EscalAlert: Historical-Replay Monitoring of Regional Conflict-Event Shares}
+\author{Heba Awwad (ID: 12457140)}
+\affiliation{\institution{An-Najah National University}\city{Nablus}\country{Palestine}}
+\begin{abstract}
+EscalAlert illustrates a repeatable big-data pipeline to explore unusual changes in the proportion of news events coded for conflict. It creates a baseline of historical data from 3.07 million records from GDELT, and streams 61,540 records from a held-off day using Kafka, Spark Structured Streaming, and MongoDB. Event-time windows are created and scored against historical regional data and are displayed in an interactive dashboard. HyperLogLog++ is used to estimate distinct source domains; experiments demonstrate that HyperLogLog++ has a greater state-memory cost for small observed sets, but reduces the cost by 99.37\% at 8,425 domains per group, in a controlled workload. There were 51,966 metric comparisons and no differences were found between the batches in the validation process. A total of 8,305 scored windows were tracked, with 194 of them being alert windows. A separate repeatable ingestion example reveals the information of acknowledged Kafka messages, finished Spark micro-batches and MongoDB document counts, while preserving the analysis dataset intact. Alerts are not necessarily an incident or a forecast, but rather a description of an observation made in the media.
+
+\end{abstract}
+\keywords{GDELT, stream processing, anomaly monitoring, HyperLogLog++, Kafka, Spark, MongoDB}
+\maketitle
+\begingroup\renewcommand{\thefootnote}{}\footnotetext{Code: \url{https://github.com/Heba-Awwad/EscalAlert}.}\endgroup
+
+\section{Introduction}
+The news-event databases accept many machine coded reports, which are highly heterogeneous. When using the same variables to assign codes for conflict, but different variables for media volume, it can be difficult to distinguish between changes in the composition of media coverage and changes in the volume of coverage. An analyst must have a regional reference, real-time aggregation, and the proof of how measurements were created. The GDELT 2.0 Event Database provides geographically coded records every 15 minutes~\cite{gdelt}. EscalAlert is designed for exploratory monitoring by analysts and students: It detects unusual conflict shares reported in comparison to a recent historical period and makes the steps of its processing visible. It's not designed to identify actual incidents in the real world or anticipate violence.
+This system does not rely on a news feed being constantly updated, instead it relies on a fixed historical archive and a separate test-day replay. The separation is used to avoid the possibility of using the data observed on the test day to determine the evaluation baseline. There is a second replay to provide an interactive classroom demonstration of raw ingestion.
+ The contributions are:
+\begin{itemize}
+\item A reusable pipeline system from batch to stream, creating regional baselines, processing a held-out day with event-time windows, and writing scored results into a scored document database with indexing.
+\item Real replay, controlled cardinality and input-rate experiments of a real empirical comparison of exact and approximate source-domain counting.
+\item An interactive dashboard to explore anomalies in the region and run an isolated Kafka-to-MongoDB ingestion again, watching the progress measured.
+\end{itemize}
+
+\section{System Overview}
+The historical preparation, scoring, and the demo of raw-ingestion are distinguished as shown in Fig.~\ref{fig:arch}. Python fetches the compressed GDELT 2.0 event exports. The historical interval is from 16 October--14 November 2026 inclusive (UTC) with the held-out day being 15 November 2026. In the end, 323,190 complete region-windows and 227 regional baseline documents, of which 155 are valid, are generated, processed and created from 3,074,934 historical rows. There are 96 export files and 61,540 messages in the test replay. The producer is responsible for translating selected fields into JSON and then publishing that to the Kafka broker—no live website retrieval is needed for replay.
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture.pdf}
+\caption{EscalAlert data flow. The historical baseline feeds the scoring stream; the repeatable raw-ingestion path uses isolated topics, checkpoints, and collections.}
+\Description{Three paths: historical GDELT exports to Spark batch and MongoDB baselines; test replay via Kafka to Spark scoring and separate raw storage; a separate demonstration writes raw micro-batches into a fresh collection.}
+\label{fig:arch}
+\end{figure*}
+
+\paragraph{Event representation.}
+The original export has 61 tab-separated fields. The producer chooses 14 fields and appends \texttt{normalized\_region} and \texttt{source\_domain} to the 14 fields, resulting in 16 JSON fields. They contain the description of the event identifier, event date, two actors, CAMEO event code, QuadClass, Goldstein score and tone, location, region, coordinates, addition timestamp, and URL, and the two derived fields. For instance, the first replay event is key \texttt{US}, the event ID 1333187711, the QuadClass 1, the addition time 2026-11-15 00:00 UTC and the domain \texttt{pagesix.com}. The other fields in the JSON message contain these values. The URL host is lowercased and the leading \texttt{www.} removed. A narrow sample-specific Gaza normalization preserves the original region, and adjusts only records that are identical to the one(s) observed in the text and coordinate rule; it is not a general geocoder.
+
+
+\paragraph{Transport and storage.}
+With one broker/controller in KRaft mode and six partitions, Kafka will be running. The key is the normalized region (fallback key for missing regions) to group related messages and the value is the JSON event.Partition loads are uneven because event volumes vary by region. The single-broker deployment is not a distributed fault-tolerance experiment . Spark reads a topic as a stream, and a bounded Kafka read reads each individual event separately and saves all the raw events in \texttt{raw\_events} by event ID. Historical baselines are contained in their own collection. Scored documents store window metrics, combined baseline statistics as well as eligibility and $z$-score and alert flag, eliminating the need to perform a baseline lookup for every dashboard request. MongoDB compound indexes are suitable for region/time queries and alert/score queries. Spark SQL fetches stored raw events from the MongoDB connector and publishes the global conflict share information, regional rankings and comparison of selected regions and the hourly trends (\texttt{spark\_sql\_analytics.scala}). Streamlit loads saved analysis results like finality and performance evidence.
+
+
+\section{Key Techniques}
+\paragraph{Windowed processing.}
+The following steps in Spark Structured Streaming~\cite{armbrust} are performed: JSON schema is parsed; \texttt{date\_added} is converted to UTC timestamps and records lacking a usable region or timestamp
+are excluded from regional aggregation.
+Of the 61,540 input messages, 59,858 are used
+for regional aggregation.
+All 61,540 raw records are retained separately
+in MongoDB.. The date indicated is the date that GDELT added the event and not the actual date of the event. The one hour window is incremental by 15 minutes, so that there is a one hour context window at the export cadence. The 30-minute watermark is not an optimized latency estimate, but it allows for some out-of-order arrivals (2 export intervals) to bound old state. Each window keeps track of the number of events and the number of conflict-coded events (QuadClass 3 or 4), and calculates the average Goldstein score, average tone, and approximate domain cardinality.
+
+The scored stream is displayed and edited in update mode to allow displaying and modifying partially accumulated windows.A checkpoint tracks query progress.
+\texttt{foreachBatch} writes updated scored windows
+to MongoDB using document replacement with upsert,
+based on a deterministic region/window identifier. After loading the topic, the finite evaluation is done with \texttt{AvailableNow} while controlled live replay is done with a 5-second processing trigger. Both caps at 4000 offsets per trigger. If the end of a window is at or earlier than the saved watermark, it is finalized; the other windows are provisional. Finality is not a fact but a processing characteristic.
+
+
+\paragraph{Regional scoring.}
+For region $r$ and window $w$, let $N_{r,w}$ be total events and $C_{r,w}$ conflict-coded events. Define:
+\begin{equation}
+ s_{r,w}=100\frac{C_{r,w}}{N_{r,w}},\qquad
+ z_{r,w}=\frac{s_{r,w}-\mu_r}{\sigma_r}.
+\end{equation}
+Here $\mu_r$ and $\sigma_r$ are the historical mean and sample standard deviation of conflict share over complete windows with at least ten events. A baseline requires at least 100 eligible windows and positive standard deviation. An alert requires a complete test-period window with at least ten events, a valid baseline, and $z\geq2$. Other windows retain an explicit ineligible status. These thresholds are transparent heuristics, not calibrated statistical probabilities. Overlapping windows may describe the same underlying reports.
+
+\paragraph{Approximate distinct counting.}
+Tracking every distinct source host in a set costs memory as cardinality increases. HyperLogLog (HLL) uses a hashed register sketch~\cite{flajolet}; HLL++ improves its engineering and accuracy~\cite{heule}. For nominal relative standard error $\epsilon=0.05$, the classical HLL approximation $1.04/\sqrt{m}$ suggests at least $(1.04/0.05)^2=432.64$ registers, rounded to the next power of two (512). This motivates the precision setting; Spark's HLL++ implementation handles the sketch internally. The system uses \texttt{approx\_count\_distinct} with RSD 0.05. This estimates domain diversity, not independent corroboration or credibility, and does not enter the alert formula. Relative error is $100|\hat{d}-d|/d$ for positive exact cardinality $d$. The RSD is not a worst-case bound. The choice balances observed accuracy against growth of state at high cardinality.
+
+\section{Experimental Evaluation}
+Experiments ran on one Windows laptop (Intel Core i5-1235U, 15.69 GiB RAM), Spark local[4] with a 3 GiB driver, and Dockerized Kafka and MongoDB. Integrated queries used 96 shuffle partitions; isolated state-memory tests used 12. All results below are archived in the repository.
+
+\paragraph{Correctness and accuracy.}
+Batch and stream aggregation returned 8,661 windows each, with no discrepancies across 51,966 metric comparisons. After restricting to complete test-period windows, 8,305 scored documents contained 194 alerts (192 finalized, two provisional), 3,573 eligible non-alerts, 4,492 insufficient-event windows and 46 invalid-baseline windows. An independently rebuilt historical baseline and final pipeline reproduced the reference results (numeric tolerance $10^{-8}$).
+
+For 212 regional groups, RSD settings 10\%, 5\%, and 2\% gave mean relative errors of 2.961\%, 1.2635\%, and 0.1474\%. At 5\%, window-level mean error was 0.3554\%; 95.44\% of 8,661 estimates equaled the exact count, although maximum relative error reached 50\% for small sets. In five batch timing trials, exact counting averaged 102.82 ms versus 521.59 ms for HLL at 5\%.
+
+\begin{table}[t]
+\caption{Exact versus HLL++ (RSD 5\%). State is peak state-store memory, not total RAM; time is wall-clock time; error is mean relative cardinality error against exact counts. Real-replay error comes from the separate window-accuracy test.}
+\label{tab:hll}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Workload & Method & State (B) & Time (s) & Err. (\%)\\
+\midrule
+Real replay & Exact & 659,920 & 48.65 & 0\\
+ & HLL++ & 1,072,304 & 46.84 & 0.3554\\
+8,425/group & Exact & 897,392 & 4.07 & 0\\
+ & HLL++ & 5,616 & 4.14 & 3.49\\
+\bottomrule
+\end{tabular}
+\end{table}
+The trade-off is presented in Table~\ref{tab:hll}. The small real replay domain sets (median 2, max 130) used by HLL required 62.49\% more peak state memory. In a controlled 40,000-record workload, the domain names were taken from the historical archive in five cardinality levels (10, 100, 1000, 5000, 8425) and four equal groups . Pilots were not included in three measured trials per method and level. The selected domain sets are shared by the groups.At 8,425 distinct domains per group, HLL reduced
+mean peak state memory by 99.37\%, with a mean
+relative error of 3.49\%. These results demonstrate
+a memory advantage at high cardinality, not universal
+speed or memory superiority.
+
+
+
+\begin{table}[t]
+\caption{Integrated replay rates (one run per setting). Rates in events/s; drain time is from the completion of the producer to the last input-batch completion.}
+
+
+\label{tab:rate}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrr}
+\toprule
+Speed factor & Input rate & End-to-end rate & Drain (s)\\
+\midrule
+500 & 359.26 & 181.74 & 167.31\\
+1,000 & 717.93 & 186.16 & 244.85\\
+2,000 & 1,431.16 & 150.33 & 366.38\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Rate and query performance.}
+Table~\ref{tab:rate} reports measured rates, not the producer's time-compression factors as events/s. Increasing input rate caused a longer processing backlog. Each run consumed all 61,540 messages, stored 8,305 scored windows and yielded 194 alerts, with zero watermark drops and zero differences from the reference across seven compared fields. Drain time is not individual-event latency. In a separate MongoDB query experiment returning 98 region-window documents, indexing reduced examined documents from 8,661 to 98 (98.87\%) and reported execution time from 4 to 1 ms; these are local query measurements, not a general latency guarantee.
+
+\section{Demonstration Scenarios}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/dashboard.pdf}
+\caption{Actual v5 dashboard extracts. (1) regional,
+time and threshold filters; (2) filtered alert summary;
+(3) run controls; (4) in-progress counters;
+(5) completed Spark micro-batches;
+(6) completed replay.}
+\Description{A filtered analysis dashboard showing
+16 eligible windows and four alert windows.
+The ingestion dashboard shows 382 Kafka-confirmed
+records and 352 Spark-completed and MongoDB-stored
+records during replay, followed by successful
+completion of all 810 records.}
+\label{fig:demo}
+\end{figure*}
+
+
+\paragraph{Scenario 1: Investigate an anomaly in a region.}
+The user is asked to choose a region, window-start interval, finality and $z$-threshold (Figure~\ref{fig:demo}, marker 1). The saved example displays 16 eligible windows and four alerts for Gaza (GZ) at threshold 2 (marker 2) for the 15 November, 08:00 - 11:59 UTC window. The visitor steps back and forth between the regional trend, the alert map and the alert table to compare what is observed with the historical baseline. Threshold changes are experimental and will not rewrite MongoDB. The visitor understands why the alert is relative to historical media coverage  and why the overlapping windows are not four separate incidents.
+
+\paragraph{Scenario 2: See ingestion end to end.}
+
+In v5 dashboard, the visitor clicks on
+\emph{New Demo} runs in parallel to Spark readiness,
+selects \emph{Start Replay}
+(Figure~\ref{fig:demo}, marker 3).
+The producer plays a different GDELT export.
+from 17 December 2026, 12:00 UTC, containing
+10 events/s, 810 records.
+A Kafka topic and checkpoint is used per run.
+and MongoDB collection. Spark uses a five-second delay to send the message to the recipient.
+processors that trigger the processing of up to 100 Kafka
+offsets per trigger. The raw JSON data is included in the record.
+and Kafka metadata are upserted by
+topic/partition/offset.
+
+Indicates progress in ingestion, and marker 6
+Displays the number of rows that are shown and completed per micro-batch,
+Successful replay completion is indicated by marker 6 and by the following line.
+Each of the four runs had 810 different events recorded
+IDs. The added illustration also achieved by the additional run was the same.
+Data on 810 pipeline stages.
+The analysis data set is not changed.
+
+
+\paragraph{Scenario 3: Review the performance evidence.}
+The person visiting the app opens the Performance and Methodology views, looks at the input-rate graphs and adjusts the filters on the analyses. The throughput and increasing drain time shown are not affected by those filters. The visitor also looks at the previously stored HLL evaluation values in the repository, and understands why sketches are beneficial for the high cardinality groups and may or may not benefit for the small groups.
+
+
+\section{Related Work and Limitations}
+Structured Streaming is incremental processing and checkpointed state~\cite{armbrust} and HLL and HLL++ are compact cardinality estimators~\cite{flajolet,heule}. EscalAlert is different from the forecasting systems like ViEWS~\cite{views} in that it is designed to describe deviations of events observed already in the media. Because of the geographic bias in reporting found by the GDELT research~\cite{hammond}, great care should be taken when interpreting alerts. EscalAlert is not based on a new sketch, but is a combination of historical regional baselines, stream analytics, approximate source-domain counts and runnable ingestion monitoring. Evaluation includes one held-out day on one machine, but threshold calibration, more extensive geographical testing and multi-node testing is yet to be completed.
+
+
+
+\section*{Acknowledgments}
+ChatGPT assisted with implementation drafting, debugging, documentation and paper preparation. The experiments have been conducted by operating the system on the development machine to obtain experimental measurements. The responsibility for checking the results and final text is left to the author.
+
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}
